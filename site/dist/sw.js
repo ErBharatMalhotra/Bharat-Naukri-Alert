@@ -1,4 +1,4 @@
-var CACHE_NAME = 'bna-v3-20261213-gcabf';
+var CACHE_NAME = 'bna-v3-20261214-4vi38';
 var STATIC_ASSETS = [
   '/',
   '/index.html',
