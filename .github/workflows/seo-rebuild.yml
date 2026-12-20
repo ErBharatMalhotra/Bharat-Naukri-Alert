@@ -1,0 +1,49 @@
+name: Verify and rebuild site
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the verified build
+        type: boolean
+        default: false
+permissions:
+  contents: write
+concurrency:
+  group: seo-rebuild
+  cancel-in-progress: false
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: ./.github/actions/checkout-core
+        with:
+          token: ${{ secrets.CORE_TOKEN }}
+      - name: Test and build without scraping or notifications
+        working-directory: core
+        run: |
+          set -e
+          node tests/run.js
+          node site/build.js
+          node scripts/site-health.mjs site/dist
+          node scripts/check-url-classes.mjs
+      - name: Publish verified artifacts
+        if: ${{ inputs.publish }}
+        run: |
+          set -euo pipefail
+          test -s core/site/dist/index.html
+          test -s core/site/dist/sitemap.xml
+          test -d core/site/functions
+          rm -rf site/dist functions
+          mkdir -p site/dist functions
+          cp -r core/site/dist/. site/dist/
+          cp -r core/site/functions/. functions/
+          git config user.name 'Bharat Malhotra'
+          git config user.email 'mr.bharatmalhotra@gmail.com'
+          git add -A -- site/dist functions
+          git diff --cached --quiet || git commit -m 'Publish verified SEO build'
+          bash .github/scripts/push-retry.sh main
